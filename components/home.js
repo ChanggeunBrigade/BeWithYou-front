@@ -23,7 +23,8 @@ import SmsAndroid from 'react-native-get-sms-android';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Geolocation from 'react-native-geolocation-service';
 import notifee, {AndroidImportance, EventType} from '@notifee/react-native';
-import MQTT from 'sp-react-native-mqtt';
+import mqttClient from './mqttClient';
+import {describeDetectorState} from './mqttLogic';
 
 export default function Home({navigation}) {
   const routesParams = useRoute();
@@ -113,35 +114,29 @@ export default function Home({navigation}) {
     );
   };
 
-  MQTT.createClient({
-    uri: 'mqtt://osm-oracle.kro.kr:7001',
-    clientId: 'skuBeWithYou',
-    user: 'chang',
-  })
-    .then(function (client) {
-      client.on('closed', function () {
-        console.log('mqtt.event.closed');
-      });
+  // 감지기 상태 (공용 MQTT 연결에서 받음)
+  const [detector, setDetector] = useState(
+    () => mqttClient.getState().detector,
+  );
+  // 낙상 알림이 오면 항상 최신 렌더의 PushNotification을 부르기 위한 ref
+  const fallHandlerRef = useRef(null);
 
-      client.on('error', function (msg) {
-        console.log('mqtt.event.error', msg);
-      });
-
-      client.on('message', function (msg) {
-        console.log('mqtt.event.message', msg);
-        PushNotification();
-      });
-
-      client.on('connect', function () {
-        console.log('connected');
-        client.subscribe('alert', 2);
-      });
-
-      client.connect();
-    })
-    .catch(function (err) {
-      console.log(err);
+  useEffect(() => {
+    // MQTT 연결은 렌더마다가 아니라 화면이 처음 마운트될 때 한 번만 시작한다
+    const removeFallHandler = mqttClient.setFallHandler(() => {
+      if (fallHandlerRef.current) {
+        fallHandlerRef.current();
+      }
     });
+    const unsubscribe = mqttClient.subscribe(state =>
+      setDetector(state.detector),
+    );
+    mqttClient.start();
+    return () => {
+      removeFallHandler();
+      unsubscribe();
+    };
+  }, []);
 
   async function PushNotification() {
     intervalRef.current = setInterval(() => {
@@ -255,6 +250,11 @@ export default function Home({navigation}) {
     );
   };
 
+  fallHandlerRef.current = PushNotification;
+
+  const detectorText = describeDetectorState(detector.state, detector.reason);
+  const detectorColor = DETECTOR_COLORS[detector.state] || '#9f9ea4';
+
   return (
     <ScrollView
       style={[
@@ -314,6 +314,42 @@ export default function Home({navigation}) {
         </View>
       </View>
 
+
+      <View
+        style={[
+          styles.section,
+          colorScheme === 'dark' ? styles.darkSectionBg : styles.lightSectionBg,
+        ]}>
+        <TouchableOpacity
+          onPress={() => navigation.push('SetDevice', {})}
+          activeOpacity={0.6}
+          style={[
+            styles.mainButton,
+            styles.detectorButton,
+            colorScheme === 'dark'
+              ? styles.darkContainer
+              : styles.lightContainer,
+          ]}>
+          <View style={{flex: 1}}>
+            <Text style={styles.subText}>낙상 감지기</Text>
+            <Text
+              style={[
+                styles.Text,
+                colorScheme === 'dark'
+                  ? styles.darkMainText
+                  : styles.lightMainText,
+              ]}>
+              {detectorText.title}
+            </Text>
+            <Text style={{...styles.subText, marginTop: 4}}>
+              {detectorText.detail}
+            </Text>
+          </View>
+          <View
+            style={[styles.detectorDot, {backgroundColor: detectorColor}]}
+          />
+        </TouchableOpacity>
+      </View>
 
       <View
         style={[
@@ -456,9 +492,27 @@ export default function Home({navigation}) {
   );
 }
 
+// 감지기 상태별 표시 색 (정상: 앱의 파란색, 이상: 주황, 중단: 빨강, 그 외: 회색)
+const DETECTOR_COLORS = {
+  online: '#3182f7',
+  degraded: '#ff9f0a',
+  offline: '#f04452',
+  stale: '#f04452',
+};
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  detectorButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  detectorDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    marginLeft: 10,
   },
   lightContainer: {
     backgroundColor: '#ffffff',

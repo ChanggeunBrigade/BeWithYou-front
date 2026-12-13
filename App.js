@@ -21,6 +21,7 @@ import FirstRegisterSaver from './components/firstRegisterSaver';
 import TryConnection from './components/tryConnection';
 import ConnectFail from './components/connectFail';
 import ConnectSuccess from './components/connectSuccess';
+import SetDevice from './components/SetDevice';
 
 import {useState, useEffect, useRef} from 'react';
 import {useColorScheme, Appearance, AppState, Platform} from 'react-native';
@@ -28,7 +29,6 @@ import {createContext} from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import SplashScreen from 'react-native-splash-screen';
 import BackgroundService from 'react-native-background-actions';
-import MQTT from 'sp-react-native-mqtt';
 import notifee, {AndroidImportance, EventType} from '@notifee/react-native';
 import EmergencyAlarm from './components/EmergencyAlarm';
 import EmergencyAlarmNoti from './components/EmergencyAlarmNoti';
@@ -257,6 +257,11 @@ export default function App() {
           />
           <Stack.Screen
             options={{headerShown: false}}
+            name="SetDevice"
+            component={SetDevice}
+          />
+          <Stack.Screen
+            options={{headerShown: false}}
             name="RegisterSaver"
             component={RegisterSaver}
           />
@@ -367,6 +372,11 @@ export default function App() {
             options={{headerShown: false}}
             name="SetEmergencyAlarm"
             component={SetEmergencyAlarm}
+          />
+          <Stack.Screen
+            options={{headerShown: false}}
+            name="SetDevice"
+            component={SetDevice}
           />
           <Stack.Screen
             options={{headerShown: false}}

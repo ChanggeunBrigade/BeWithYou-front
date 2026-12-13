@@ -97,6 +97,22 @@ export default function ConnectFail({navigation}) {
               다시 시도
             </Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() =>
+              navigation.push('SetDevice', {next: 'TryConnection'})
+            }
+            activeOpacity={0.6}
+            style={{alignItems: 'center', paddingVertical: 10}}>
+            <Text
+              style={[
+                {...styles.subText, fontSize: 15},
+                colorScheme === 'dark'
+                  ? styles.darkSubText
+                  : styles.lightSubText,
+              ]}>
+              감지기 연결 설정 변경
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
     </TouchableWithoutFeedback>

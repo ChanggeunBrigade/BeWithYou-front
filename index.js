@@ -8,6 +8,8 @@ import notifee, {EventType} from '@notifee/react-native';
 import {name as appName} from './app.json';
 import EmergencyAlarmNoti from './components/EmergencyAlarmNoti';
 import {DeviceEventEmitter} from 'react-native';
+// 헤드리스 태스크 등록 + 화면이 없을 때 쓸 기본 낙상 알림 핸들러 등록
+import './components/mqttBackgroundTask';
 
 DeviceEventEmitter.addListener('mqttBackgroundTask', () => {});
 
