@@ -15,8 +15,10 @@ import {useRoute} from '@react-navigation/native';
 import {useFocusEffect} from '@react-navigation/native';
 import WaitConnect from './animations/waitConnect';
 import * as React from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import MQTT from 'sp-react-native-mqtt';
+import mqttClient from './mqttClient';
+import {isValidDeviceId} from './mqttLogic';
+
+const CONNECT_TIMEOUT_MS = 15000;
 
 export default function TryConnection({navigation}) {
   const colorScheme = useContext(ColorSchemeContext);
@@ -33,47 +35,43 @@ export default function TryConnection({navigation}) {
         }
       };
 
-      MQTT.createClient({
-        uri: 'mqtt://osm-oracle.kro.kr:7001',
-        clientId: 'skuBeWithYou',
-        user: 'chang',
-      })
-        .then(function (client) {
-          client.on('closed', function () {
-            console.log('mqtt.event.closed');
-          });
-    
-          client.on('error', function (msg) {
-            console.log('mqtt.event.error', msg);
-          });
-    
-          client.on('message', function (msg) {
-            console.log('mqtt.event.message', msg);
-          });
-    
-          client.on('connect', function () {
-            setTimeout(() => {
-              navigation.push('ConnectSuccess');
-            }, 5000);
-            console.log('connected');
-            client.subscribe('alert', 2);
-          });
-    
-          client.connect();
-        })
-        .catch(function (err) {
-          setTimeout(() => {
-            navigation.push('ConnectFail');
-          }, 5000);
-          console.log(err);
-        });
+      // 공용 MQTT 연결을 시작하고, 연결되면 성공 / 시간 안에 안 되면 실패 화면으로 이동
+      let cancelled = false;
+      const timers = [];
+      const go = screen => {
+        if (!cancelled) {
+          navigation.push(screen);
+        }
+      };
+      (async () => {
+        const settings = await mqttClient.loadSettings();
+        if (cancelled) {
+          return;
+        }
+        if (!isValidDeviceId(settings.deviceId)) {
+          // 감지기 ID가 없으면 먼저 설정 화면으로
+          navigation.replace('SetDevice', {next: 'TryConnection'});
+          return;
+        }
+        mqttClient.start();
+        const ok = await mqttClient.waitForConnection(CONNECT_TIMEOUT_MS);
+        // 기존처럼 연결 화면을 잠시 보여준 뒤 이동
+        timers.push(
+          setTimeout(() => go(ok ? 'ConnectSuccess' : 'ConnectFail'), 5000),
+        );
+      })().catch(err => {
+        console.log(err);
+        timers.push(setTimeout(() => go('ConnectFail'), 5000));
+      });
 
       BackHandler.addEventListener('hardwareBackPress', onBackPress);
 
       return () => {
+        cancelled = true;
+        timers.forEach(clearTimeout);
         BackHandler.removeEventListener('hardwareBackPress', onBackPress);
       };
-    }, [routesParams.name]),
+    }, [routesParams.name, navigation]),
   );
 
   const [loaded] = Font.useFonts({

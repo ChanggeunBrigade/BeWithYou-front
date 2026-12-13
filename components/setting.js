@@ -217,6 +217,32 @@ export default function Setting({navigation}) {
         </TouchableOpacity>
 
         <TouchableOpacity
+          onPress={() => navigation.push('SetDevice', {})}
+          activeOpacity={0.5}
+          style={[
+            styles.buttonTab,
+            colorScheme === 'dark'
+              ? styles.darkContainer
+              : styles.lightContainer,
+          ]}>
+          <Text
+            style={[
+              {...styles.Text, fontSize: 17, marginLeft: 5, paddingTop: 0},
+              colorScheme === 'dark'
+                ? styles.darkMainText
+                : styles.lightMainText,
+            ]}>
+            감지기 연결 설정
+          </Text>
+          <Fontisto
+            name="angle-right"
+            size={12}
+            color="#343d4c"
+            styles={{flex: 1}}
+          />
+        </TouchableOpacity>
+
+        <TouchableOpacity
           onPress={() => navigation.push('SetAlarmMessage')}
           activeOpacity={0.5}
           style={[
